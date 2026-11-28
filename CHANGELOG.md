@@ -1,3 +1,8 @@
+# v1.5.2
+
+## [added]
+- scroll guard
+
 # v1.5.1
 
 ## [fixed]
