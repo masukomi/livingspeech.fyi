@@ -219,6 +219,65 @@ input.addEventListener("keydown", (e) => {
     speakInput();
 });
 
+// --- scroll guard ---
+
+// While the text box is being typed in, only a finger should move the page.
+// iOS Safari sometimes decides otherwise: once the app has been open a while
+// (suspended and resumed), a keystroke can scroll the page to the very bottom,
+// out from under the box. It's revealing a caret it has misplaced; nothing
+// here asks for that scroll, and nothing can prevent it, so it's undone. A
+// scroll that follows a keystroke and isn't the user's is kept only if it
+// brings more of the box into view, which is what a real reveal does.
+const GUARD_MS = 1000; // how long after a keystroke a scroll is blamed on it
+const MOMENTUM_MS = 1500; // how long a flick keeps scrolling after the finger lifts
+let settledY = window.scrollY; // where the page was last left by the user
+let typedAt = -Infinity;
+let touching = false;
+let dragged = false;
+let userScrollUntil = 0;
+
+// How many pixels of the text box would show with the page scrolled to y.
+function boxVisibleAt(y) {
+    const r = input.getBoundingClientRect();
+    const top = r.top + window.scrollY;
+    const viewH = window.visualViewport?.height ?? window.innerHeight;
+    return Math.max(0, Math.min(top + r.height, y + viewH) - Math.max(top, y));
+}
+
+// Touch screens only: with a mouse, scrollbar drags can't be told from the browser's own scrolling.
+if (matchMedia("(pointer: coarse)").matches) {
+    const typed = () => {
+        const now = performance.now();
+        if (now - typedAt > GUARD_MS) settledY = window.scrollY;
+        typedAt = now;
+    };
+    for (const type of ["keydown", "beforeinput", "input"]) input.addEventListener(type, typed);
+
+    const passive = {passive: true};
+    const touchEnd = () => {
+        touching = false;
+        if (dragged) userScrollUntil = performance.now() + MOMENTUM_MS;
+        dragged = false;
+    };
+    window.addEventListener("touchstart", () => { touching = true; }, passive);
+    window.addEventListener("touchmove", () => { dragged = true; }, passive);
+    window.addEventListener("touchend", touchEnd, passive);
+    window.addEventListener("touchcancel", touchEnd, passive);
+    window.addEventListener("wheel", () => { userScrollUntil = performance.now() + 300; }, passive);
+
+    window.addEventListener("scroll", () => {
+        const now = performance.now();
+        const y = window.scrollY;
+        const users = touching || now < userScrollUntil;
+        const guarded = !users && !mainView.hidden && document.activeElement === input && now - typedAt < GUARD_MS;
+        if (guarded && boxVisibleAt(y) <= boxVisibleAt(settledY)) {
+            if (y !== settledY) window.scrollTo(window.scrollX, settledY);
+        } else {
+            settledY = y;
+        }
+    }, passive);
+}
+
 // Keep focus in the text box, so tapping the button doesn't close the phone's keyboard.
 speakToggle.addEventListener("pointerdown", (e) => e.preventDefault());
 speakToggle.addEventListener("click", () => {
