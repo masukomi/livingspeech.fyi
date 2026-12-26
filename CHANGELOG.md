@@ -1,3 +1,12 @@
+# v1.6.0
+
+## [fixed]
+- leave page scrolling to the browser
+
+## [change]
+- local servers bind to 0.0.0.0
+- play button on the right of recent rows
+
 # v1.5.2
 
 ## [added]
