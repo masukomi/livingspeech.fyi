@@ -137,7 +137,7 @@ function refreshRecent() {
         text.className = "text";
         text.textContent = e.text;
 
-        li.append(play, text);
+        li.append(text, play);
         // Tapping the rest of the row puts the phrase in the text box for editing.
         li.addEventListener("click", () => {
             input.value = e.text;
